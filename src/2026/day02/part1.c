@@ -20,7 +20,7 @@ int main()
 		}
 
 		if (c == waypoints[i]) {
-			steps += 6;
+			steps += length;
 			continue;
 		}
 
