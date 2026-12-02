@@ -1,42 +1,45 @@
 #include <stdio.h>
+#include <stdlib.h>
 
-static int list[1000];
+#define SIZE 1000
+
+typedef struct {
+	size_t id;
+	long count;
+} List;
+
+// qsort sorts in ascending order
+int compar(const void *a, const void *b)
+{
+	long a_count = ((List*)a)->count;
+	long b_count = ((List*)b)->count;
+
+	// one way to fix this: treat 0 as the largest possible number
+	// sorting ascending, but 0 is larger than non-zero
+	if (a_count == b_count) {
+		return 0;
+	} else if (a_count < b_count && a_count != 0 || b_count == 0) {
+		return -1; // less than
+	} else if (a_count > b_count && b_count != 0 || a_count == 0) {
+		return 1; // greater than
+	} else {
+		return 0; // unreachable?
+	}
+}
 
 int main()
 {
+	List *list = calloc(SIZE, sizeof(List));
+
 	size_t id;
 	while (scanf("%zu", &id) != EOF) {
-		list[id]++;	
+		list[id].id = id;
+		list[id].count++;
 	}
 
-	int first = 0, second = 0, third = 0;
-	size_t first_id = 0, second_id = 0, third_id = 0;
+	qsort(list, SIZE, sizeof(List), &compar);
 
-	// we want to find the three least common now
-	for (size_t id = 0; id < 1000; id++) {
-		if (list[id] == 0) continue;
-
-		int count = list[id];
-
-		if (count < first || first == 0) {
-			third = second;
-			third_id = second_id;
-			second = first;
-			second_id = first_id;
-			first = count;
-			first_id = id;
-		} else if (count < second || second == 0) {
-			third = second;
-			third_id = second_id;
-			second = count;
-			second_id = id;
-		} else if (count < third || third == 0) {
-			third = count;
-			third_id = id;
-		}
-	}
-
-	printf("%ld\n", (unsigned long)first_id * second_id * third_id);
+	printf("%ld\n", (unsigned long)list[0].id * list[1].id * list[2].id);
 
 	return 0;
 }
