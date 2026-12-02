@@ -1,7 +1,7 @@
 #include <stdio.h>
 
 static const char waypoints[] = {'r', 'o', 'y', 'g', 'b', 'v'};
-static const size_t length = 6;
+static const size_t length = sizeof(waypoints) / sizeof(*waypoints);
 
 int main()
 {
