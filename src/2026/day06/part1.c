@@ -1,7 +1,7 @@
 #include <stdio.h>
 
-#define ARRAY_SIZE 2024
-#define QUEUE_SIZE 2024
+#define ARRAY_SIZE 2048
+#define QUEUE_SIZE 2048
 
 typedef size_t light_id;
 
@@ -19,11 +19,7 @@ typedef struct {
 
 Light list[ARRAY_SIZE] = { 0 };		// adjacency list
 bool visited[ARRAY_SIZE] = { 0 };	// BFS searched bitmap
-Queue queue = {
-	.i_head = 0,
-	.i_tail = 0,
-	.queue = { 0 }
-};
+bool ring[ARRAY_SIZE] = { 0 };	// make a note of the "rings"
 
 // Adjacency list helper functions
 void add_unique(size_t id, size_t adjacent[4])
@@ -76,21 +72,21 @@ bool is_connected(size_t id_a, size_t id_b)
 }
 
 // Queue helper functions
-void enqueue(light_id id)
+void enqueue(Queue *queue, light_id id)
 {
-	queue.i_tail = (queue.i_tail + 1) % QUEUE_SIZE;
-	queue.queue[queue.i_tail] = id;
+	queue->i_tail = (queue->i_tail + 1) % QUEUE_SIZE;
+	queue->queue[queue->i_tail] = id;
 }
 
-light_id dequeue()
+light_id dequeue(Queue *queue)
 {
-	queue.i_head = (queue.i_head + 1) % QUEUE_SIZE;
-	return queue.queue[queue.i_head];
+	queue->i_head = (queue->i_head + 1) % QUEUE_SIZE;
+	return queue->queue[queue->i_head];
 }
 
-bool is_queue_not_empty()
+bool is_queue_not_empty(Queue *queue)
 {
-	return queue.i_head != queue.i_tail;
+	return queue->i_head != queue->i_tail;
 }
 
 int main()
@@ -99,7 +95,6 @@ int main()
 	int n, o, a, b, c, d;
 	while ((n = scanf("%d-%d,%d,%d,%d ", &o, &a, &b, &c, &d)) != EOF) {
 		if (n >= 2) {
-			printf("%d-%d,%d,%d,%d\n", o, a, b, c, d);
 			add_connection(o, a);
 
 			if (n >= 3) {
@@ -116,18 +111,6 @@ int main()
 		}
 	}
 
-	// FIXME: Remove before flight
-	int i = 1;
-	for (;;) {
-		size_t id = list[i].id;
-		if (id == 0) break;
-		size_t *ptr = list[i].adjacent;
-		printf("ID: %ld -> %ld, %ld, %ld, %ld\n",
-				id, *ptr, *(ptr+1), *(ptr+2), *(ptr+3));
-
-		i++;
-	}
-
 	// Step 2: Solve the problem
 	//
 	// Step 2.1: Find a corner, any corner
@@ -136,29 +119,61 @@ int main()
 	while (list[corner_id].id != 0) {
 		if (is_corner(corner_id)) {
 			size_t *ptr = list[corner_id].adjacent;
-			printf("Found corner: %ld -> %ld, %ld, %ld, %ld\n",
-					list[corner_id].id, *ptr, *(ptr+1), *(ptr+2), *(ptr+3));
 			break;
 		}
 
 		corner_id++;
 	};
 
-	// Step 2.2: BFS the edge 
-	visited[corner_id] = true;
-	enqueue(corner_id);	
+	// Step 2.2: Use BFS to find the "rings" around the center
+	Queue queue = {
+		.i_head = 0,
+		.i_tail = 0,
+		.queue = { 0 }
+	};
 
-	while (is_queue_not_empty()) {
-		light_id current_id = dequeue();
-		for (size_t i = 0; i < 4; i++) {
-			light_id neighbour_id = list[current_id].adjacent[i];
-			if (neighbour_id != 0 && !visited[neighbour_id]) {
-				printf("visited light: %zu from %zu\n", neighbour_id, current_id);
-				visited[neighbour_id] = true;
-				enqueue(neighbour_id);
+	Queue next_queue = {
+		.i_head = 0,
+		.i_tail = 0,
+		.queue = { 0 }
+	};
+
+	visited[corner_id] = true;
+	enqueue(&queue, corner_id);
+
+	light_id last_visited = corner_id;
+
+	while (is_queue_not_empty(&queue)) {
+		// Search each ring and only make a note of the connecting nodes, but don't visit them yet
+		while (is_queue_not_empty(&queue)) {
+			light_id current_id = dequeue(&queue);
+			last_visited = current_id;	// the light visited last is the most central one
+
+			if (ring[current_id] || is_edge(current_id) || is_corner(current_id)) {
+				for (size_t i = 0; i < 4; i++) {
+					light_id neighbour_id = list[current_id].adjacent[i];
+
+					if (neighbour_id != 0 && !visited[neighbour_id]) {
+						visited[neighbour_id] = true;
+						enqueue(&queue, neighbour_id);
+					}
+				}
+			} else {
+				enqueue(&next_queue, current_id);
+				visited[current_id] = false;
 			}
 		}
+
+		// The unvisited lights from inside of the "ring" make up the next "ring"
+		while (is_queue_not_empty(&next_queue)) {
+			light_id id = dequeue(&next_queue); 
+			if (id == 0) continue;
+			enqueue(&queue, id);
+			ring[id] = true;
+		}
 	}
+	
+	printf("last visited: %zu\n", last_visited);
 	
 	return 0;
 }
